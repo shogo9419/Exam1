@@ -17,43 +17,56 @@ import jakarta.servlet.http.HttpSession;
 import tool.Action;
 
 public class TestRegistExecuteAction extends Action {
-    public void execute(HttpServletRequest req, HttpServletResponse res) throws Exception {
 
-        HttpSession session = req.getSession();
-        Teacher teacher = (Teacher) session.getAttribute("user");
-        School school = teacher.getSchool();
+	@Override
+	public void execute(HttpServletRequest req, HttpServletResponse res) throws Exception {
+		//ローカル変数の宣言 1
+		HttpSession session = req.getSession();
+		Teacher teacher = (Teacher) session.getAttribute("user");
+		School school = teacher.getSchool();
+		String subjectCd = req.getParameter("subject_cd");
+		int num = Integer.parseInt(req.getParameter("num"));
+		String[] studentNoSet = req.getParameterValues("student_no_set");
+		
+		SubjectDao subDao = new SubjectDao();
+		StudentDao stuDao = new StudentDao();
+		TestDao testDao = new TestDao();
+		List<Test> testList = new ArrayList<>();
 
-        String subjectCd = req.getParameter("subject");
-        String noStr     = req.getParameter("count");
+		//リクエストパラメータ―の取得 2
+		// 宣言時に実施
 
-        SubjectDao subjectDao = new SubjectDao();
-        Subject subject = subjectDao.get(subjectCd, school);
-        int no = Integer.parseInt(noStr);
+		//DBからデータ取得 3
+		Subject subject = subDao.get(subjectCd, school);
 
-        // 複数学生の点数を取得
-        String[] studentNos = req.getParameterValues("regist");
-        List<Test> list = new ArrayList<>();
+		//ビジネスロジック 4
+		if (studentNoSet != null) {
+			for (String no : studentNoSet) {
+				String pointStr = req.getParameter("point_" + no);
+				if (pointStr != null && !pointStr.equals("")) {
+					int point = Integer.parseInt(pointStr);
+					
+					Student student = stuDao.get(no);
+					Test test = new Test();
+					test.setStudent(student);
+					test.setSubject(subject);
+					test.setSchool(school);
+					test.setNo(num);
+					test.setPoint(point);
+					test.setClassNum(student.getClassNum());
+					
+					testList.add(test);
+				}
+			}
+		}
 
-        StudentDao studentDao = new StudentDao();
+		//DBへデータ保存 5
+		testDao.save(testList);
 
-        for (String studentNo : studentNos) {
-            String pointStr = req.getParameter("point_" + studentNo);
-            if (pointStr != null && !pointStr.isEmpty()) {
-                Student student = studentDao.get(studentNo);
-                Test test = new Test();
-                test.setStudent(student);
-                test.setSubject(subject);
-                test.setSchool(school);
-                test.setNo(no);
-                test.setPoint(Integer.parseInt(pointStr));
-                test.setClassNum(student.getClassNum());
-                list.add(test);
-            }
-        }
+		//レスポンス値をセット 6
+		// なし
 
-        TestDao testDao = new TestDao();
-        testDao.save(list);
-
-        req.getRequestDispatcher("/scoremanager/main/test_regist_done.jsp").forward(req, res);
-    }
+		//JSPへフォワード 7
+		req.getRequestDispatcher("test_regist_done.jsp").forward(req, res);
+	}
 }

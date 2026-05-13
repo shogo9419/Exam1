@@ -17,58 +17,71 @@ import jakarta.servlet.http.HttpSession;
 import tool.Action;
 
 public class TestRegistAction extends Action {
-    public void execute(HttpServletRequest req, HttpServletResponse res) throws Exception {
 
-        HttpSession session = req.getSession();
-        Teacher teacher = (Teacher) session.getAttribute("user");
-        School school = teacher.getSchool();
+	@Override
+	public void execute(HttpServletRequest req, HttpServletResponse res) throws Exception {
+		//ローカル変数の宣言 1
+		HttpSession session = req.getSession();//セッション
+		Teacher teacher = (Teacher) session.getAttribute("user");// ログインユーザー
+		School school = teacher.getSchool();// ログインユーザーの所属学校
+		String entYearStr = req.getParameter("f1");// 入力された入学年度
+		String classNum = req.getParameter("f2");// 入力されたクラス番号
+		String subjectCd = req.getParameter("f3");// 入力された科目コード
+		String numStr = req.getParameter("f4");// 入力された回数
+		int entYear = 0;
+		int num = 0;
+		Subject subject = null;
+		List<Test> tests = null;// 成績リスト
+		
+		ClassNumDao cDao = new ClassNumDao();
+		SubjectDao sDao = new SubjectDao();
+		TestDao tDao = new TestDao();
+		
+		LocalDate todaysDate = LocalDate.now();
+		int year = todaysDate.getYear();
+		List<Integer> entYearSet = new ArrayList<>();
+		List<String> classNumSet = cDao.filter(school);
+		List<Subject> subjectSet = sDao.filter(school);
+		List<Integer> numSet = new ArrayList<>();
 
-        // 入学年度リスト
-        int currentYear = LocalDate.now().getYear();
-        List<Integer> entYearSet = new ArrayList<>();
-        for (int i = currentYear - 10; i < currentYear + 1; i++) {
-            entYearSet.add(i);
-        }
+		//リクエストパラメータ―の取得 2
+		// ローカル変数宣言時に実施
 
-        // クラスリスト・科目リスト
-        ClassNumDao classNumDao = new ClassNumDao();
-        SubjectDao subjectDao = new SubjectDao();
-        List<String> classNumSet = classNumDao.filter(school);
-        List<Subject> subjectSet = subjectDao.filter(school);
+		//DBからデータ取得 3
+		// プルダウン用データの準備
+		for (int i = year - 10; i <= year + 1; i++) {
+			entYearSet.add(i);
+		}
+		numSet.add(1);
+		numSet.add(2);
 
-        // 回数リスト（1〜5回）
-        List<Integer> numSet = new ArrayList<>();
-        for (int i = 1; i <= 5; i++) numSet.add(i);
+		//ビジネスロジック 4
+		if (entYearStr != null && classNum != null && subjectCd != null && numStr != null 
+				&& !entYearStr.equals("0") && !classNum.equals("") && !subjectCd.equals("") && !numStr.equals("0")) {
+			
+			entYear = Integer.parseInt(entYearStr);
+			num = Integer.parseInt(numStr);
+			subject = sDao.get(subjectCd, school);
+			
+			// 絞り込み条件に一致する学生と成績を取得
+			tests = tDao.filter(entYear, classNum, subject, num, school);
+		}
 
-        req.setAttribute("ent_year_set", entYearSet);
-        req.setAttribute("class_num_set", classNumSet);
-        req.setAttribute("subject_set", subjectSet);
-        req.setAttribute("num_set", numSet);
+		//DBへデータ保存 5
+		// なし
 
-        // 検索条件が送信された場合
-        String f1 = req.getParameter("f1"); // 入学年度
-        String f2 = req.getParameter("f2"); // クラス
-        String f3 = req.getParameter("f3"); // 科目
-        String f4 = req.getParameter("f4"); // 回数
+		//レスポンス値をセット 6
+		req.setAttribute("f1", entYearStr);
+		req.setAttribute("f2", classNum);
+		req.setAttribute("f3", subjectCd);
+		req.setAttribute("f4", numStr);
+		req.setAttribute("tests", tests);
+		req.setAttribute("ent_year_set", entYearSet);
+		req.setAttribute("class_num_set", classNumSet);
+		req.setAttribute("subject_set", subjectSet);
+		req.setAttribute("num_set", numSet);
 
-        if (f1 != null && f2 != null && f3 != null && f4 != null
-                && !f1.isEmpty() && !f2.isEmpty() && !f3.isEmpty() && !f4.isEmpty()) {
-
-            int entYear = Integer.parseInt(f1);
-            int num = Integer.parseInt(f4);
-            Subject subject = subjectDao.get(f3, school);
-
-            TestDao testDao = new TestDao();
-            List<Test> tests = testDao.filter(entYear, f2, subject, num, school);
-
-            req.setAttribute("tests", tests);
-            req.setAttribute("f1", f1);
-            req.setAttribute("f2", f2);
-            req.setAttribute("f3", f3);
-            req.setAttribute("f4", f4);
-            req.setAttribute("subject", subject);
-        }
-
-        req.getRequestDispatcher("/scoremanager/main/test_regist.jsp").forward(req, res);
-    }
+		//JSPへフォワード 7
+		req.getRequestDispatcher("test_regist.jsp").forward(req, res);
+	}
 }
